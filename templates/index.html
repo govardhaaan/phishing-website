@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Phishing</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}"/>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">🛡️ <span>Phishing Websit Detection</span></div>
+    <div class="nav-links">
+      <a href="/">Dashboard</a>
+      <a href="/bulk">Bulk Scan</a>
+
+    </div>
+  </nav>
+
+  <div class="main-layout">
+    <div class="left-panel">
+
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-number">{{ total_scans }}</div><div class="stat-label">Total Scans</div></div>
+        <div class="stat-card danger"><div class="stat-number">{{ phishing_count }}</div><div class="stat-label">Phishing</div></div>
+        <div class="stat-card safe"><div class="stat-number">{{ safe_count }}</div><div class="stat-label">Legitimate</div></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">🔍 URL Scanner</h2>
+        <form action="/check" method="POST">
+          <input type="text" name="url" placeholder="https://example.com" required value="{% if url %}{{ url }}{% endif %}"/>
+          <div class="model-selector">
+            <span class="ensemble-badge">🤖 Ensemble Model: Random Forest + Decision Tree</span>
+          </div>
+          <button type="submit" class="btn-primary">🔎 Analyse URL</button>
+        </form>
+      </div>
+
+      {% if result %}
+      <div class="result-banner {{ 'danger' if result=='Phishing' else 'safe' }}">
+        <div class="result-icon">{{ '🚨' if result=='Phishing' else '✅' }}</div>
+        <div>
+          <div class="result-label">{{ result }}</div>
+          <div class="result-url">{{ url[:55] }}{% if url|length > 55 %}…{% endif %}</div>
+        </div>
+        <div class="result-badge" style="background:{{ risk_color }}">{{ risk_level }} Risk</div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">🤖 Model Result</h3>
+        <div class="model-compare">
+          <div class="model-cell {{ 'danger' if result=='Phishing' else 'safe' }}" style="flex:1">
+            <div class="mc-label">{{ model_used }}</div>
+            <div class="mc-result">{{ result }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">📊 Risk Score</h3>
+        {{ gauge_chart | safe }}
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">💡 Security Recommendations</h3>
+        <ul class="recs-list">
+          {% for r in recommendations %}<li>{{ r }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-title-row">
+          <h3 class="card-title">🕒 Recent Scans</h3>
+          <button class="btn-sm" onclick="clearHistory()">Clear</button>
+        </div>
+        {% if history %}
+        <div class="history-table-wrap">
+          <table class="history-table">
+            <thead><tr><th>URL</th><th>Result</th><th>Risk</th><th>Time</th></tr></thead>
+            <tbody>
+              {% for h in history %}
+              <tr>
+                <td class="url-cell" title="{{ h.url }}">{{ h.url[:32] }}{% if h.url|length>32 %}…{% endif %}</td>
+                <td><span class="badge {{ 'phishing' if h.result=='Phishing' else 'legit' }}">{{ h.result }}</span></td>
+                <td>{{ h.risk_score }}</td>
+                <td>{{ h.timestamp }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="empty-msg">No scans yet. Enter a URL above to begin.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="right-panel">
+      {% if result %}
+      <div class="card">
+        <h3 class="card-title">🔬 Feature Analysis</h3>
+        <div class="feature-grid">
+          <div class="feat {% if detail.url_length > 100 %}warn{% endif %}"><span class="feat-label">URL Length</span><span class="feat-val">{{ detail.url_length }}</span></div>
+          <div class="feat {% if detail.domain_length > 30 %}warn{% endif %}"><span class="feat-label">Domain Length</span><span class="feat-val">{{ detail.domain_length }}</span></div>
+          <div class="feat {% if not detail.https %}warn{% endif %}"><span class="feat-label">HTTPS</span><span class="feat-val">{{ '✅' if detail.https else '❌' }}</span></div>
+          <div class="feat {% if detail.num_subdomains > 2 %}warn{% endif %}"><span class="feat-label">Subdomains</span><span class="feat-val">{{ detail.num_subdomains }}</span></div>
+          <div class="feat {% if detail.has_ip_address %}warn{% endif %}"><span class="feat-label">IP in Domain</span><span class="feat-val">{{ '🚨' if detail.has_ip_address else '✅' }}</span></div>
+          <div class="feat {% if detail.has_at_symbol %}warn{% endif %}"><span class="feat-label">@ Symbol</span><span class="feat-val">{{ '🚨' if detail.has_at_symbol else '✅' }}</span></div>
+          <div class="feat {% if detail.has_suspicious_keyword %}warn{% endif %}"><span class="feat-label">Suspicious Keyword</span><span class="feat-val">{{ '⚠️' if detail.has_suspicious_keyword else '✅' }}</span></div>
+          <div class="feat"><span class="feat-label">TLD</span><span class="feat-val">.{{ detail.tld }}</span></div>
+          <div class="feat"><span class="feat-label">Dots in URL</span><span class="feat-val">{{ detail.num_dots }}</span></div>
+          <div class="feat {% if detail.num_hyphens > 3 %}warn{% endif %}"><span class="feat-label">Hyphens</span><span class="feat-val">{{ detail.num_hyphens }}</span></div>
+          <div class="feat {% if detail.num_special_chars > 10 %}warn{% endif %}"><span class="feat-label">Special Chars</span><span class="feat-val">{{ detail.num_special_chars }}</span></div>
+          <div class="feat {% if detail.double_slash_in_path %}warn{% endif %}"><span class="feat-label">Double Slash in Path</span><span class="feat-val">{{ '⚠️' if detail.double_slash_in_path else '✅' }}</span></div>
+        </div>
+        <div style="margin-top:12px">{{ feature_bar | safe }}</div>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <h3 class="card-title">📈 Session Distribution</h3>
+        {{ pie_chart | safe }}
+      </div>
+
+
+
+      {% if timeline_chart %}
+      <div class="card">
+        <h3 class="card-title">📉 Risk Score Timeline</h3>
+        {{ timeline_chart | safe }}
+      </div>
+      {% endif %}
+
+
+
+      <div class="card api-card">
+        <h3 class="card-title">🔌 REST API</h3>
+        <p>Query the detector programmatically:</p>
+        <pre class="code-block">POST /api/check
+Content-Type: application/json
+
+{ "url": "https://example.com" }</pre>
+        <p style="margin-top:8px;font-size:0.83rem;color:#555">Returns dt_prediction, rf_prediction, risk_score, risk_level, and all extracted features.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    Phishing — Phishing Website Detection System &nbsp;|&nbsp; ML: Ensemble (Random Forest + Decision Tree) &nbsp;|&nbsp; Trained on 235,370 URL records
+  </footer>
+
+  <script>
+    function clearHistory(){
+      if(!confirm('Clear scan history?')) return;
+      fetch('/history/clear',{method:'POST'}).then(()=>location.reload());
+    }
+  </script>
+</body>
+</html>

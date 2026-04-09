@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PhishGuard – Bulk Scan</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}"/>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">🛡️ <span>Phishing Website Detection</span></div>
+    <div class="nav-links">
+      <a href="/">Dashboard</a>
+      <a href="/bulk" class="active">Bulk Scan</a>
+    </div>
+  </nav>
+
+  <div class="bulk-container">
+    <div class="card">
+      <h2 class="card-title">📋 Bulk URL Scanner</h2>
+      <p style="color:#555;margin-bottom:12px">Enter up to 50 URLs (one per line) to scan simultaneously.</p>
+      <form action="/bulk" method="POST">
+        <textarea name="urls" rows="10" placeholder="https://example.com&#10;http://suspicious-site.ru/login&#10;https://paypal-verify.biz/account"></textarea>
+        <div class="model-selector" style="margin-top:10px">
+          <span class="ensemble-badge">🤖 Ensemble Model: Random Forest + Decision Tree</span>
+        </div>
+        <button type="submit" class="btn-primary" style="margin-top:10px">🔎 Scan All URLs</button>
+      </form>
+    </div>
+
+    {% if results %}
+    <div class="card" style="margin-top:20px">
+      <h3 class="card-title">📊 Bulk Results ({{ results|length }} URLs)</h3>
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>#</th><th>URL</th><th>Model</th><th>Result</th><th>Risk Score</th><th>Risk Level</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in results %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td class="url-cell" title="{{ r.url }}">{{ r.url[:45] }}{% if r.url|length>45 %}…{% endif %}</td>
+              <td style="font-size:0.82rem;color:#555">{{ r.model_used }}</td>
+              <td><span class="badge {{ 'phishing' if r.result=='Phishing' else 'legit' }}">{{ r.result }}</span></td>
+              <td><strong>{{ r.risk_score }}</strong>/100</td>
+              <td><span class="badge" style="background:{{ r.risk_color }};color:#fff">{{ r.risk_level }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="bulk-summary">
+        Phishing detected: <strong>{{ results|selectattr('result','equalto','Phishing')|list|length }}</strong> /
+        Legitimate: <strong>{{ results|selectattr('result','equalto','Legitimate')|list|length }}</strong>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <footer class="footer">
+    Phishing — Phishing Website Detection System
+  </footer>
+</body>
+</html>
